@@ -13,7 +13,7 @@
     "server:start": "tsx -r tsconfig-paths/register server/index.ts",
     "server:dev": "tsx watch -r tsconfig-paths/register server/index.ts",
     "lint": "eslint",
-    "test": "tsx --test lib/stellar/client.test.ts",
+    "test": "tsx --test \"lib/**/*.test.ts\" \"components/**/*.test.tsx\"",
     "typecheck": "tsc --noEmit",
     "agents:research": "tsx watch agents/research-alpha/index.ts",
     "agents:risk": "tsx watch agents/risk-sentinel/index.ts",
@@ -22,6 +22,7 @@
     "axl:start": "bash scripts/start-axl.sh",
     "axl:verify": "bash scripts/verify-topology.sh",
     "stellar:bootstrap": "tsx scripts/bootstrap-stellar-testnet.ts",
+    "audit:verify": "tsx scripts/verify-audit-artifact.ts",
     "stellar:verify": "tsx scripts/verify-stellar-testnet.ts",
     "stack:up": "bash scripts/start-axl.sh && pnpm agents:all"
   },

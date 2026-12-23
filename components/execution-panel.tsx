@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowUpRight, CheckCircle2, Clock, Loader2, XCircle } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Clock, Download, Loader2, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { cn, formatTimestamp, shorten } from "@/lib/utils";
@@ -120,6 +120,27 @@ export function ExecutionPanel({
               </Field>
             )}
           </div>
+
+          {execution.status === "succeeded" && (
+            <Field label="audit artifact">
+              {execution.auditArtifact ? (
+                <a
+                  href={`data:application/json;charset=utf-8,${encodeURIComponent(
+                    JSON.stringify(execution.auditArtifact, null, 2)
+                  )}`}
+                  download={`agentmesh-audit-${execution.taskId}.json`}
+                  className="inline-flex items-center gap-1 text-sm text-settlement hover:underline"
+                >
+                  Download JSON
+                  <Download aria-hidden="true" className="h-3 w-3" />
+                </a>
+              ) : (
+                <span className="text-xs text-foreground-dim">
+                  Not stored with this receipt
+                </span>
+              )}
+            </Field>
+          )}
 
           {execution.logs.length > 0 && (
             <div>

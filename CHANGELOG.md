@@ -3,6 +3,21 @@
 All notable AgentMesh changes are documented here. The project uses semantic
 versioning for repository releases while it remains experimental.
 
+## [Unreleased]
+
+### Added
+
+- Versioned audit artifacts containing the exact bytes behind each on-chain
+  digest, stored with the receipt and downloadable from the task page.
+- `pnpm audit:verify` to check an exported artifact offline.
+- Fresh, stale, and unknown peer observations in `/api/topology` and the topology
+  widget, with the last successful snapshot kept visibly stale during an outage.
+
+### Changed
+
+- `/api/topology` no longer invents `last_seen` times or returns demo peers when
+  the AXL node is unavailable.
+
 ## [0.1.0] - 2026-12-13
 
 First public Testnet reference release.

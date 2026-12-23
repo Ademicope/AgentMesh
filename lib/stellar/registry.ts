@@ -5,11 +5,18 @@ import type { Agent, AgentCapability, AgentRole } from "@/lib/types";
 
 const server = new Horizon.Server(STELLAR_TESTNET.horizonUrl);
 
+export type AgentDiscovery = { agents: Agent[]; failedAccounts: number };
+
 export async function discoverAgents(): Promise<Agent[]> {
+  return (await discoverAgentsWithFailures()).agents;
+}
+
+/** Discovery that also reports how many configured accounts could not be read. */
+export async function discoverAgentsWithFailures(): Promise<AgentDiscovery> {
   const accounts = configuredAgentAccounts();
   if (accounts.length === 0) {
     console.warn("[Stellar] STELLAR_AGENT_ACCOUNTS is not set — using testnet demo agents.");
-    return MOCK_AGENTS;
+    return { agents: MOCK_AGENTS, failedAccounts: 0 };
   }
 
   const settled = await Promise.allSettled(accounts.map(loadAgent));
@@ -27,7 +34,7 @@ export async function discoverAgents(): Promise<Agent[]> {
     throw new Error("No configured Stellar testnet agent account could be resolved");
   }
 
-  return agents;
+  return { agents, failedAccounts: accounts.length - agents.length };
 }
 
 async function loadAgent(stellarAccount: string): Promise<Agent> {
@@ -58,11 +65,6 @@ async function loadAgent(stellarAccount: string): Promise<Agent> {
     attestation: data["agent.attestation"] || undefined,
     online: true,
   };
-}
-
-export async function peerIdToAgentName(peerId: string): Promise<string | undefined> {
-  const agents = await discoverAgents();
-  return agents.find((agent) => agent.axlPeerId === peerId)?.name;
 }
 
 export async function resolveAgent(stellarAccount: string): Promise<Agent> {

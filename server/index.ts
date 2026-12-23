@@ -12,6 +12,7 @@ import type {
   TaskCreateInput,
 } from "@/lib/types";
 import { TaskCreateInputSchema } from "@/lib/types";
+import { receiptFromEvent } from "@/lib/execution-receipt";
 
 config({ path: ".env.local" });
 config();
@@ -47,19 +48,7 @@ function emit(event: Omit<CoordinationEvent, "id" | "timestamp">): void {
     record.task.updatedAt = full.timestamp;
     updateStatus(record.task, full);
     if (full.type === "execution.confirmed" && full.data) {
-      const data = full.data as Record<string, unknown>;
-      record.execution = {
-        taskId: full.taskId,
-        operationId: String(data.operationId ?? ""),
-        txHash: data.txHash as string | undefined,
-        ledger: data.ledger as number | undefined,
-        feeCharged: data.feeCharged as string | undefined,
-        status: "succeeded",
-        logs: (data.logs as string[]) ?? [],
-        chain: "stellar-testnet",
-        startedAt: full.timestamp,
-        completedAt: full.timestamp,
-      };
+      record.execution = receiptFromEvent(full);
     }
   }
   sseClients.get(full.taskId)?.forEach((send) => send(JSON.stringify(full)));
@@ -326,6 +315,7 @@ async function runPipeline(taskId: string, task: Task): Promise<void> {
         txHash: result.txHash,
         ledger: result.ledger,
         feeCharged: result.feeCharged,
+        auditArtifact: result.auditArtifact,
         logs: [
           `payment ${result.amountXlm} XLM`,
           `audit key ${result.auditKey}`,

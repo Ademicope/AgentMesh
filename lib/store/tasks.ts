@@ -7,6 +7,7 @@ import {
   type CoordinationEvent,
   type ExecutionResult,
 } from "@/lib/types";
+import { receiptFromEvent } from "@/lib/execution-receipt";
 
 // Vercel: filesystem is read-only except /tmp
 const DB_PATH = process.env.VERCEL
@@ -78,6 +79,7 @@ export function updateTaskFromEvent(event: CoordinationEvent): void {
         const d = event.data as Record<string, unknown>;
         task.executionTxHash = d.txHash as string | undefined;
         task.executionLedger = d.ledger as number | undefined;
+        record.execution = receiptFromEvent(event);
       }
       task.status = "execution-complete";
       break;

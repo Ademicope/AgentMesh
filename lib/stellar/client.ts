@@ -9,6 +9,8 @@ import {
   StrKey,
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
+import type { AuditArtifact } from "@/lib/types";
+import { createAuditArtifact, encodeAuditPayload } from "./audit";
 import { STELLAR_TESTNET } from "./config";
 
 export type SettlementRequest = {
@@ -30,18 +32,31 @@ export type SettlementResult = {
   sourceAccount: string;
   destinationAccount: string;
   amountXlm: string;
+  /** Exact bytes behind the on-chain audit digest. */
+  auditArtifact: AuditArtifact;
 };
 
-export class StellarTestnetClient {
-  private readonly server: Horizon.Server;
-  private readonly signer: Keypair;
+type HorizonApi = Pick<
+  Horizon.Server,
+  "loadAccount" | "fetchBaseFee" | "submitTransaction"
+>;
 
-  constructor(secret: string, horizonUrl = STELLAR_TESTNET.horizonUrl) {
+export class StellarTestnetClient {
+  private readonly server: HorizonApi;
+  private readonly signer: Keypair;
+  private readonly now: () => Date;
+
+  constructor(
+    secret: string,
+    horizonUrl = STELLAR_TESTNET.horizonUrl,
+    overrides: { server?: HorizonApi; now?: () => Date } = {}
+  ) {
     if (!secret) {
       throw new Error("STELLAR_EXECUTOR_SECRET is required for testnet execution");
     }
     this.signer = Keypair.fromSecret(secret);
-    this.server = new Horizon.Server(horizonUrl);
+    this.server = overrides.server ?? new Horizon.Server(horizonUrl);
+    this.now = overrides.now ?? (() => new Date());
   }
 
   get publicKey(): string {
@@ -56,15 +71,9 @@ export class StellarTestnetClient {
     const source = await this.server.loadAccount(this.publicKey);
     const baseFee = await this.server.fetchBaseFee();
     const auditKey = `audit.${sanitizeTaskId(request.taskId)}`;
-    const auditPayload = JSON.stringify({
-      taskId: request.taskId,
-      participants: request.participants,
-      riskScore: request.riskScore,
-      riskDecision: request.riskDecision,
-      outcome: request.outcome,
-      completedAt: new Date().toISOString(),
-    });
-    const auditDigest = createHash("sha256").update(auditPayload).digest();
+    const auditArtifact = createAuditArtifact(encodeAuditPayload(request, this.now()));
+    // Sign the artifact's own digest so the export and the ledger cannot diverge.
+    const auditDigest = Buffer.from(auditArtifact.digest, "hex");
     const participantDigest = createHash("sha256")
       .update(request.participants.join(","))
       .digest("hex");
@@ -112,6 +121,7 @@ export class StellarTestnetClient {
       sourceAccount: this.publicKey,
       destinationAccount: request.destination,
       amountXlm: request.amountXlm,
+      auditArtifact,
     };
   }
 }

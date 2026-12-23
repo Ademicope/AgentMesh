@@ -20,6 +20,8 @@ import { Separator } from "@/components/ui/separator";
 import { CoordinationTimeline } from "@/components/coordination-timeline";
 import { ExecutionPanel } from "@/components/execution-panel";
 import { TopologyWidget } from "@/components/topology-widget";
+import { nextTopologyState } from "@/lib/axl/peer-health";
+import { receiptFromEvent } from "@/lib/execution-receipt";
 import { cn, relativeTime } from "@/lib/utils";
 import { AGENT_MESH } from "@/lib/constants";
 import type {
@@ -97,7 +99,7 @@ export function TaskDetailClient({
   execution: ExecutionResult | null;
 }) {
   const [live, setLive] = useState({ task: initialTask, events: initialEvents, execution: initialExecution });
-  const [topology, setTopology] = useState<TopologySnapshot | null>(null);
+  const [topology, setTopology] = useState<TopologySnapshot | null | undefined>(undefined);
   // Polling takes over when its event history catches up to the stream.
   const snapshot = live.events.length > initialEvents.length
     ? live
@@ -140,17 +142,7 @@ export function TaskDetailClient({
             const d = event.data as Record<string, unknown> | undefined;
             if (d?.txHash) next.executionTxHash = d.txHash as string;
             if (d?.ledger) next.executionLedger = d.ledger as number;
-            nextExecution = {
-              taskId: task.id,
-              operationId: (d?.operationId as string) ?? "stellar-payment",
-              txHash: d?.txHash as string | undefined,
-              ledger: d?.ledger as number | undefined,
-              feeCharged: d?.feeCharged as string | undefined,
-              status: "succeeded",
-              logs: (d?.logs as string[]) ?? [],
-              chain: "stellar-testnet",
-              startedAt: event.timestamp,
-            };
+            nextExecution = receiptFromEvent(event);
           }
           if (event.type === "task.completed") {
             next.status = "execution-complete";
@@ -177,21 +169,28 @@ export function TaskDetailClient({
     return () => es.close();
   }, [task.id, isRunning]);
 
-  /* Poll AXL topology every 5s */
+  /* Poll AXL topology, waiting 5s after each response so polls never overlap */
   useEffect(() => {
-    async function fetchTopology() {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    async function pollTopology() {
+      let received: TopologySnapshot | null = null;
       try {
-        const res = await fetch("/api/topology");
-        if (!res.ok) return;
-        const data = await res.json();
-        setTopology(data.topology ?? null);
+        const res = await fetch("/api/topology", { signal: AbortSignal.timeout(15_000) });
+        if (res.ok) received = (await res.json()).topology ?? null;
       } catch {
-        /* ignore */
+        /* a failed poll marks the last snapshot stale below */
       }
+      if (cancelled) return;
+      setTopology((previous) => nextTopologyState(previous, received, Date.now()));
+      timer = setTimeout(pollTopology, 5000);
     }
-    fetchTopology();
-    const t = setInterval(fetchTopology, 5000);
-    return () => clearInterval(t);
+    pollTopology();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   const statusMeta = STATUS_BADGE[task.status];
