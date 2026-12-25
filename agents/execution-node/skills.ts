@@ -1,3 +1,4 @@
+import { executionConfig } from "@/lib/config/runtime";
 import { StellarTestnetClient } from "@/lib/stellar/client";
 import { appendEvent } from "@/lib/store/tasks";
 import bus from "@/lib/events/bus";
@@ -23,10 +24,8 @@ export async function executeIntent(params: Record<string, unknown>): Promise<vo
     throw new Error("Settlement refused: no approved risk evaluation");
   }
   const participants = ["research-alpha", "risk-sentinel", AGENT_NAME];
-  const client = new StellarTestnetClient(
-    process.env.STELLAR_EXECUTOR_SECRET ?? "",
-    process.env.STELLAR_HORIZON_URL
-  );
+  const settings = executionConfig(process.env);
+  const client = new StellarTestnetClient(settings.secret, settings.horizonUrl);
 
   emit({
     taskId,
@@ -46,8 +45,8 @@ export async function executeIntent(params: Record<string, unknown>): Promise<vo
 
   const result = await client.settleAndRecordAudit({
     taskId,
-    destination: process.env.STELLAR_EXECUTION_DESTINATION ?? "",
-    amountXlm: process.env.STELLAR_EXECUTION_AMOUNT_XLM ?? "0.0000001",
+    destination: settings.destination,
+    amountXlm: settings.amountXlm,
     participants,
     riskScore: params.risk_score as number | undefined,
     riskDecision: "approved",

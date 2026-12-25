@@ -19,6 +19,7 @@ import {
   type SkillName,
   type SkillRejectionReason,
 } from "../../lib/skills/catalogue";
+import { endpointConfig } from "@/lib/config/runtime";
 
 export type SkillHandler = (
   params: Record<string, unknown>,
@@ -76,8 +77,7 @@ export class AgentRunner {
   /** Push a coordination event to the Next.js app store via its internal API */
   protected async emit(event: Omit<CoordinationEvent, "id" | "timestamp">): Promise<void> {
     const { nanoid } = await import("nanoid");
-    const appUrl =
-      process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+    const { appUrl } = endpointConfig(process.env);
     try {
       await fetch(`${appUrl}/api/events`, {
         method: "POST",

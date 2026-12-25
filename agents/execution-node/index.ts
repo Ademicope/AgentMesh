@@ -1,15 +1,16 @@
 #!/usr/bin/env tsx
-import "dotenv/config";
+import { exitOnBadConfig } from "@/lib/config/load-env";
 import { AgentRunner } from "@/agents/shared/runner";
 import { isAuthorizedEvaluator } from "@/agents/shared/auth-stellar";
 import { StellarTestnetClient } from "@/lib/stellar/client";
-import { env } from "@/agents/shared/env";
+import { executionConfig } from "@/lib/config/runtime";
 import { meetsRiskThreshold } from "@/lib/risk/policy";
 
 const AGENT_NAME = "execution-node";
 const AXL_PORT = 9005;
 const A2A_PORT = 8005;
 
+exitOnBadConfig(AGENT_NAME, ["discovery", "execution", "endpoints"]);
 const runner = new AgentRunner(AGENT_NAME, AXL_PORT, A2A_PORT, "executor");
 
 runner.skill("execute_intent", async (params, fromPeerId) => {
@@ -53,9 +54,10 @@ runner.skill("execute_intent", async (params, fromPeerId) => {
 });
 
 async function runSettlement(taskId: string, params: Record<string, unknown>) {
+  const settings = executionConfig(process.env);
   const client = new StellarTestnetClient(
-    env.stellarExecutorSecret,
-    env.stellarHorizonUrl
+    settings.secret,
+    settings.horizonUrl
   );
 
   await runner["emit"]({
@@ -69,8 +71,8 @@ async function runSettlement(taskId: string, params: Record<string, unknown>) {
   try {
     const result = await client.settleAndRecordAudit({
       taskId,
-      destination: env.stellarExecutionDestination,
-      amountXlm: env.stellarExecutionAmountXlm,
+      destination: settings.destination,
+      amountXlm: settings.amountXlm,
       participants: ["research-alpha", "risk-sentinel", AGENT_NAME],
       riskScore: params.risk_score as number | undefined,
       riskDecision: "approved",

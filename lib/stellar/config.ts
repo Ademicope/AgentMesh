@@ -1,14 +1,14 @@
-import { config } from "dotenv";
-
-config({ path: ".env.local" });
-config();
+import "@/lib/config/load-env";
+import { networkConfig } from "@/lib/config/runtime";
 
 export const STELLAR_TESTNET = {
   network: "stellar-testnet",
-  horizonUrl:
-    process.env.STELLAR_HORIZON_URL ?? "https://horizon-testnet.stellar.org",
-  friendbotUrl:
-    process.env.STELLAR_FRIENDBOT_URL ?? "https://friendbot.stellar.org",
+  get horizonUrl() {
+    return networkConfig(process.env).horizonUrl;
+  },
+  get friendbotUrl() {
+    return networkConfig(process.env).friendbotUrl;
+  },
   explorerUrl: "https://stellar.expert/explorer/testnet",
 } as const;
 

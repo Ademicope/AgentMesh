@@ -1,6 +1,7 @@
 import { admitSettlement, readSettlementPause } from "@/lib/stellar/settlement-pause";
 import { applyEvent } from "@/lib/tasks/projection";
-import { config } from "dotenv";
+import { exitOnBadConfig } from "@/lib/config/load-env";
+import { endpointConfig, executionConfig } from "@/lib/config/runtime";
 import express from "express";
 import { pathToFileURL } from "node:url";
 import { installShutdownSignals, ShutdownCoordinator } from "./shutdown";
@@ -18,8 +19,7 @@ import type { CoordinationEvent, Task } from "@/lib/types";
 import { createReadinessHandler } from "./readiness-route";
 import { describeRiskOutcome, settleIfApproved } from "@/lib/risk/policy";
 
-config({ path: ".env.local" });
-config();
+
 
 const ORCHESTRATOR = "orchestrator";
 const EXECUTOR = "execution-node";
@@ -320,14 +320,12 @@ async function settle(
       });
       return;
     }
-    const client = new StellarTestnetClient(
-      process.env.STELLAR_EXECUTOR_SECRET ?? "",
-      process.env.STELLAR_HORIZON_URL
-    );
+    const settings = executionConfig(process.env);
+    const client = new StellarTestnetClient(settings.secret, settings.horizonUrl);
     const result = await client.settleAndRecordAudit({
       taskId,
-      destination: process.env.STELLAR_EXECUTION_DESTINATION ?? "",
-      amountXlm: process.env.STELLAR_EXECUTION_AMOUNT_XLM ?? "0.0000001",
+      destination: settings.destination,
+      amountXlm: settings.amountXlm,
       participants,
       riskScore,
       riskDecision: "approved",
@@ -400,7 +398,8 @@ async function settle(
 export { app };
 
 export function startServer(): void {
-  const port = process.env.PORT ?? 4000;
+  exitOnBadConfig("backend", ["discovery", "endpoints"]);
+  const { port } = endpointConfig(process.env);
   const server = app.listen(port, () =>
     console.log(`[server] AgentMesh Stellar Testnet backend on :${port}`)
   );

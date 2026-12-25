@@ -13,6 +13,8 @@ import {
 
 const GROQ_MODEL = "openai/gpt-oss-120b";
 
+import { modelConfig } from "@/lib/config/runtime";
+
 export type ClaudeMessage = {
   role: "user" | "assistant";
   content: string;
@@ -23,11 +25,11 @@ export async function callClaude(
   messages: ClaudeMessage[],
   maxTokens = 1024
 ): Promise<string> {
-  const groqApiKey = process.env.GROQ_API_KEY?.trim();
-  if (groqApiKey) {
-    return callGroq(groqApiKey, system, messages, maxTokens);
+  const { provider, apiKey } = modelConfig(process.env);
+  if (provider === "groq") {
+    return callGroq(apiKey, system, messages, maxTokens);
   }
-  return callAnthropic(system, messages, maxTokens);
+  return callAnthropic(apiKey, system, messages, maxTokens);
 }
 
 /* ── Groq (OpenAI-compatible, free tier) ──────────────────────────────────── */
@@ -83,13 +85,14 @@ async function callGroq(
 
 /* ── Anthropic (fallback) ──────────────────────────────────────────────────── */
 async function callAnthropic(
+  apiKey: string,
   system: string,
   messages: ClaudeMessage[],
   maxTokens: number
 ): Promise<string> {
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
   const client = new Anthropic({
-    apiKey: process.env.ANTHROPIC_API_KEY ?? "",
+    apiKey,
     maxRetries: 0,
   });
   const response = await withLlmRetry("Anthropic", (signal) =>

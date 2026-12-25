@@ -27,6 +27,7 @@
 
 import { pathToFileURL } from "node:url";
 import { config } from "dotenv";
+import { discoveryConfig } from "@/lib/config/runtime";
 import { Horizon, StrKey } from "@stellar/stellar-sdk";
 
 // Only the directly executed entry point runs the CLI; importing this module
@@ -269,7 +270,7 @@ export function formatJsonReport(report: VerifyReport): string {
 }
 
 async function main(): Promise<void> {
-  const horizonUrl = process.env.STELLAR_HORIZON_URL ?? "https://horizon-testnet.stellar.org";
+  const { horizonUrl } = discoveryConfig(process.env);
   const accountIds = (process.env.STELLAR_AGENT_ACCOUNTS ?? "")
     .split(",")
     .map((account) => account.trim())

@@ -8,7 +8,7 @@
  *
  * After processing, it calls risk-sentinel via AXL for risk scoring.
  */
-import "dotenv/config";
+import { exitOnBadConfig } from "@/lib/config/load-env";
 import { AgentRunner } from "@/agents/shared/runner";
 import { AXLClient } from "@/lib/axl/client";
 import { discoverAgents } from "@/lib/stellar/registry";
@@ -19,6 +19,7 @@ const AGENT_NAME = "research-alpha";
 const AXL_PORT = 9003;
 const A2A_PORT = 8003;
 
+exitOnBadConfig(AGENT_NAME, ["discovery", "model", "endpoints"]);
 const runner = new AgentRunner(AGENT_NAME, AXL_PORT, A2A_PORT, "researcher");
 const axl = new AXLClient(AXL_PORT);
 
