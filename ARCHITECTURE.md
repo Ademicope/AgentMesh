@@ -64,6 +64,23 @@ temporarily unavailable state rather than an empty result.
 
 Model output is untrusted. `lib/risk/policy.ts` is the only policy used by the Express backend, the AXL agents and the direct fallback. An evaluation needs a numeric score from 0 to 10, a `decision` that agrees with the trusted threshold of 6, a non-empty rationale and a list of factors. Invalid JSON, missing or mistyped fields, conflicting decisions and provider errors are failed evaluations: the task timeline records a fixed reason code, never the provider output, and nothing is settled. Results received over AXL are validated again, and the executor refuses requests without an approved score.
 
+## Task tracing
+
+Every pipeline stage writes a structured trace record through
+`lib/tracing/trace.ts`: `taskId`, `stage` (`discovery`, `research`, `risk`,
+`execution`, `settlement`), `attempt`, `elapsedMs`, `outcome`, and optional
+agent and transport fields.
+
+Direct skill calls measure each stage locally. AXL calls carry a `trace` context
+inside the A2A request envelope, and the delegated agent returns the completed
+record in the response envelope; skill inputs are unchanged. The task detail
+view builds a per-task duration breakdown from the trace records attached to
+coordination events, so a retried, failed, or unfinished stage (a start without
+an end) is visible instead of being buried in logs.
+
+Trace records and JSON log lines pass through `sanitizeTraceRecord` and
+`redactText`, which drop prompts, provider bodies, keys and account secrets.
+
 ## Security boundaries
 
 - Secret seeds are server-side only and excluded by `.gitignore`.

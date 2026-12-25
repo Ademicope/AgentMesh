@@ -24,9 +24,13 @@ import { validateTokenResearch } from "@/lib/research/findings";
 const ORCHESTRATOR_AGENT = "orchestrator";
 const ORCHESTRATOR_AXL_PORT = 9002;
 
+import { createStageTracker } from "@/lib/tracing/trace";
+const trackStage = createStageTracker();
+
 function emit(event: Omit<CoordinationEvent, "id" | "timestamp">): void {
   const full: CoordinationEvent = {
     ...event,
+    trace: trackStage(event),
     id: nanoid(),
     timestamp: new Date().toISOString(),
   };

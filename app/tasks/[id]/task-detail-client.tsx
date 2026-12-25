@@ -1,5 +1,7 @@
 "use client";
 
+import { DurationBreakdown } from "@/components/duration-breakdown";
+import { collectTraces } from "@/lib/tracing/trace";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -267,6 +269,7 @@ export function TaskDetailClient({
               {progressMessage}
             </div>
           )}
+          <DurationBreakdown traces={collectTraces(events)} />
           <CoordinationTimeline events={events} />
         </motion.div>
 

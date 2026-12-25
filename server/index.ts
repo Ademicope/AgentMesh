@@ -50,9 +50,13 @@ function closeStreams(): void {
 }
 const streams = new SseHub();
 
+import { createStageTracker } from "@/lib/tracing/trace";
+const trackStage = createStageTracker();
+
 function emit(event: Omit<CoordinationEvent, "id" | "timestamp">): void {
   const full: CoordinationEvent = {
     ...event,
+    trace: trackStage(event),
     id: nanoid(),
     timestamp: new Date().toISOString(),
   };

@@ -1,3 +1,4 @@
+import { TraceRecorder, createTraceLogger } from "@/lib/tracing/trace";
 import { ENVELOPE_MAX_BYTES, decodeRequestEnvelope, type DecodedRequest, type EnvelopeDecodeResult } from "@/lib/axl/envelope";
 /**
  * AgentRunner — base class for each agent process.
@@ -217,6 +218,12 @@ export class AgentRunner {
 
     console.log(`[${this.agentName}] ← ${skill} (from ${fromPeerId?.slice(0, 12) ?? "?"}…)`);
 
+    const recorder = new TraceRecorder({ logger: createTraceLogger() });
+    const taskId = skillParams.task_id;
+    const span = typeof taskId === "string" && /^[a-zA-Z0-9_-]{1,48}$/.test(taskId)
+      ? recorder.start({ taskId, stage: skill === "execute_intent" ? "execution" :
+          skill === "score_risk" ? "risk" : "research", transport: "axl" })
+      : undefined;
     try {
       const result = await handler(skillParams, fromPeerId);
       res.writeHead(200, { "Content-Type": "application/json" });
@@ -225,11 +232,12 @@ export class AgentRunner {
           jsonrpc: "2.0",
           id: requestId,
           result,
+          trace: span && recorder.end(span.context, "succeeded"),
         })
       );
       console.log(`[${this.agentName}] → ${skill} responded`);
     } catch (err) {
-      console.error(`[${this.agentName}] ${skill} error:`, err);
+      if (span) recorder.end(span.context, "failed");
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(
         JSON.stringify({
