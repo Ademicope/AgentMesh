@@ -19,6 +19,7 @@ type Reservation = { task: Task; fingerprint: string };
 type CreateTaskOptions = {
   store: Map<string, TaskRecord>;
   isConfigured: () => boolean;
+  canAccept?: () => boolean;
   launch: (task: Task) => void;
 };
 
@@ -37,6 +38,7 @@ function fingerprint({ title, prompt, category }: TaskCreateInput): string {
 export function createTaskHandler({
   store,
   isConfigured,
+  canAccept,
   launch,
 }: CreateTaskOptions): RequestHandler {
   const reservations = new Map<string, Reservation>();
@@ -74,6 +76,10 @@ export function createTaskHandler({
       return;
     }
 
+    if (canAccept && !canAccept()) {
+      res.set("Retry-After", "5").status(429).json({ error: "queue_full" });
+      return;
+    }
     if (!isConfigured()) {
       res.status(503).json({
         error: "Set GROQ_API_KEY or ANTHROPIC_API_KEY on the AgentMesh backend and restart it.",

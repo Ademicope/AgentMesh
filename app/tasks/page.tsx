@@ -153,7 +153,7 @@ export default function TasksPage() {
                     <p className="text-xs text-foreground-muted mt-0.5 truncate">{task.prompt}</p>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <StatusBadge status={task.status} />
+                    {task.runState === "queued" ? <Badge variant="outline">Queued</Badge> : <StatusBadge status={task.status} />}
                     <span className="text-xs text-foreground-dim">{relativeTime(task.createdAt)}</span>
                     <ArrowRight className="h-4 w-4 text-foreground-dim opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>

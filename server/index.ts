@@ -1,4 +1,5 @@
 import { admitSettlement, readSettlementPause } from "@/lib/stellar/settlement-pause";
+import { TaskScheduler } from "./scheduler";
 import { applyEvent } from "@/lib/tasks/projection";
 import { exitOnBadConfig } from "@/lib/config/load-env";
 import { endpointConfig, executionConfig } from "@/lib/config/runtime";
@@ -36,6 +37,10 @@ type ManagedRecord = TaskRecord & {
   submissionTxHash?: string;
 };
 const store = new Map<string, ManagedRecord>();
+const scheduler = new TaskScheduler({
+  maxActive: Number(process.env.MAX_ACTIVE_TASKS ?? 2),
+  maxWaiting: Number(process.env.MAX_WAITING_TASKS ?? 2),
+});
 const activePipelines = new Set<Promise<void>>();
 const openStreams = new Set<express.Response>();
 let shuttingDown = false;
@@ -82,7 +87,7 @@ app.get("/tasks", (_req, res) => {
   const tasks = [...store.values()]
     .map((record) => record.task)
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-  res.json({ tasks });
+  res.json({ tasks, queue: { active: scheduler.active, waiting: scheduler.waiting } });
 });
 
 app.get("/tasks/:id", (req, res) => {
@@ -101,6 +106,7 @@ app.post(
     next();
   },
   createTaskHandler({
+    canAccept: () => scheduler.canAccept(),
     store,
     isConfigured: () =>
       Boolean(process.env.GROQ_API_KEY?.trim() || process.env.ANTHROPIC_API_KEY?.trim()),
@@ -131,7 +137,13 @@ app.get("/stream/:taskId", (req, res) => {
 });
 
 function startPipeline(taskId: string, task: Task): void {
-  const pipeline = runPipeline(taskId, task).catch((error) => {
+  task.runState = "queued";
+  const pipeline = scheduler.schedule(taskId, async () => {
+    if (shuttingDown) throw new Error("Service is stopping");
+    task.runState = "running";
+    await runPipeline(taskId, task);
+  }).then(() => { task.runState = "completed"; }).catch((error) => {
+    task.runState = "completed";
     console.error("[pipeline]", error);
     emit({
       taskId,

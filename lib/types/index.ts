@@ -65,6 +65,7 @@ export const TaskSchema = z.object({
   auditKey: z.string().optional(),
   finalSummary: z.string().optional(),
   failureReason: z.string().optional(),
+  runState: z.enum(["queued", "running", "completed"]).optional(),
   archivedAt: z.string().optional(),
 });
 export type Task = z.infer<typeof TaskSchema>;

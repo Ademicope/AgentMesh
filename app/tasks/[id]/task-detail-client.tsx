@@ -108,7 +108,7 @@ export function TaskDetailClient({
     ? live
     : { task: initialTask, events: initialEvents, execution: initialExecution };
   const { task, events, execution } = snapshot;
-  const progressMessage = getProgressMessage(task, events);
+  const progressMessage = task.runState === "queued" ? "Queued for processing" : getProgressMessage(task, events);
   const isRunning = progressMessage !== null;
 
   useEffect(() => onRevision(task.revision), [onRevision, task.revision]);
