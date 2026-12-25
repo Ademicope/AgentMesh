@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TraceRecordSchema } from "@/lib/tracing/trace";
 
 /* Agent — a Stellar-account identity running its own AXL node. */
 export const AgentRoleSchema = z.enum(["researcher", "evaluator", "executor"]);
@@ -55,6 +56,8 @@ export const TaskSchema = z.object({
   status: TaskStatusSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** Number of events recorded for the task; increases with every change. */
+  revision: z.number().int().positive().optional(),
   participants: z.array(z.string()).default([]),
   riskScore: z.number().min(0).max(10).optional(),
   riskDecision: z.enum(["approved", "rejected"]).optional(),
@@ -62,6 +65,9 @@ export const TaskSchema = z.object({
   executionLedger: z.number().optional(),
   auditKey: z.string().optional(),
   finalSummary: z.string().optional(),
+  failureReason: z.string().optional(),
+  runState: z.enum(["queued", "running", "completed"]).optional(),
+  archivedAt: z.string().optional(),
 });
 export type Task = z.infer<typeof TaskSchema>;
 
@@ -101,6 +107,7 @@ export const CoordinationEventSchema = z.object({
   data: z.record(z.string(), z.unknown()).optional(),
   timestamp: z.string(),
   layer: z.enum(["stellar", "gensyn", "system"]).default("gensyn"),
+  trace: TraceRecordSchema.optional(),
 });
 export type CoordinationEvent = z.infer<typeof CoordinationEventSchema>;
 
@@ -130,11 +137,18 @@ export const ExecutionResultSchema = z.object({
   txHash: z.string().optional(),
   ledger: z.number().optional(),
   feeCharged: z.string().optional(),
+  auditKey: z.string().optional(),
+  sourceAccount: z.string().optional(),
+  destinationAccount: z.string().optional(),
+  amountXlm: z.string().optional(),
+  participants: z.array(z.string()).optional(),
   chain: z.literal("stellar-testnet").default("stellar-testnet"),
   startedAt: z.string(),
   completedAt: z.string().optional(),
   logs: z.array(z.string()).default([]),
   errorMessage: z.string().optional(),
+  blockedReason: z.string().optional(),
+
   /** Absent on receipts created before artifacts were stored. */
   auditArtifact: AuditArtifactSchema.optional(),
 });
